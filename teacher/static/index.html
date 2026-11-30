@@ -1,0 +1,685 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Smart Lab Control AI v2.1 — ระบบควบคุมห้องคอมพิวเตอร์อัจฉริยะ</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- MODERN SIDEBAR -->
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-logo">⚡</div>
+        <div>
+          <h1>Smart Lab AI</h1>
+          <span class="brand-sub">Lab Control v2.1 Pro</span>
+        </div>
+      </div>
+
+      <nav class="side-nav">
+        <button class="tab-btn active" data-tab="lab">
+          <span class="nav-ico">🖥️</span>
+          <span>หน้าจอห้องคอมฯ</span>
+        </button>
+        <button class="tab-btn" data-tab="ai">
+          <span class="nav-ico">🤖</span>
+          <span>AI จับผิดกฎ &amp; รายงาน</span>
+          <span id="aiAlertPill" class="pill-count hidden">0</span>
+        </button>
+        <button class="tab-btn" data-tab="internet">
+          <span class="nav-ico">🌐</span>
+          <span>ตรวจเน็ตทั้งหมด</span>
+        </button>
+        <button class="tab-btn" data-tab="files">
+          <span class="nav-ico">📁</span>
+          <span>ส่งไฟล์ / เก็บงาน</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="ai-status-box" id="sidebarAiBox">
+          <div class="ai-status-dot"></div>
+          <div>
+            <div class="ai-status-title">Free AI Guard 2.1</div>
+            <div class="ai-status-sub" id="sidebarAiMode">กำลังทำงาน (โหมดเรียน)</div>
+          </div>
+        </div>
+        <div class="server-mini" id="serverInfoText">กำลังเชื่อมต่อ...</div>
+      </div>
+    </aside>
+
+    <!-- MAIN CONTENT -->
+    <div class="main-area">
+      <header class="topbar">
+        <div class="topbar-title">
+          <h2 id="pageTitle">ควบคุมห้องคอมพิวเตอร์แบบเรียลไทม์</h2>
+          <span id="wsBadge" class="badge badge-warn">กำลังเชื่อมต่อ...</span>
+          <button id="soundToggleBtn" class="btn-sound-toggle" onclick="toggleSoundAlert()" title="เปิด/ปิดเสียงเตือนเมื่อ AI ตรวจพบการทำผิดกฎ">
+            🔔 เสียงเตือน: เปิด
+          </button>
+        </div>
+        <div class="topbar-chart-box">
+          <div class="chart-meta">
+            <span class="muted">ทราฟฟิกรวมทั้งห้อง (Live)</span>
+            <span id="chartLiveText" class="text-cyan">⬇ 0 B/s • ⬆ 0 B/s</span>
+          </div>
+          <svg id="trafficSparkline" viewBox="0 0 220 36" preserveAspectRatio="none">
+            <polyline id="sparkDown" fill="none" stroke="#38bdf8" stroke-width="2" points="0,35 220,35" />
+            <polyline id="sparkUp" fill="none" stroke="#34d399" stroke-width="1.6" points="0,35 220,35" />
+          </svg>
+        </div>
+      </header>
+
+      <main class="container">
+        <!-- Summary KPIs -->
+        <section class="kpi-grid">
+          <div class="kpi-card">
+            <div class="kpi-icon bg-sky">💻</div>
+            <div>
+              <div class="kpi-label">เครื่องออนไลน์</div>
+              <div class="kpi-value" id="kpiOnline">0 / 0</div>
+            </div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-icon bg-cyan">⬇️</div>
+            <div>
+              <div class="kpi-label">ดาวน์โหลดรวมทั้งห้อง</div>
+              <div class="kpi-value text-cyan" id="kpiDown">0 B/s</div>
+            </div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-icon bg-emerald">⬆️</div>
+            <div>
+              <div class="kpi-label">อัปโหลดรวมทั้งห้อง</div>
+              <div class="kpi-value text-emerald" id="kpiUp">0 B/s</div>
+            </div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-icon bg-rose">🤖</div>
+            <div>
+              <div class="kpi-label">AI แจ้งเตือน / ล็อก / ตัดเน็ต</div>
+              <div class="kpi-value" id="kpiRestricted">0 / 0 / 0</div>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 1: LAB MONITOR & CONTROL -->
+        <section id="tab-lab" class="tab-panel active">
+          <!-- Main Command Toolbar -->
+          <div class="toolbar glass-card">
+            <div class="toolbar-group">
+              <label class="checkbox-inline">
+                <input type="checkbox" id="selectAllChk" />
+                <span>เลือกทั้งหมด (<span id="selectedCount">0</span>)</span>
+              </label>
+              <input type="text" id="searchStudent" class="input-sm" placeholder="🔍 ค้นหาชื่อเครื่อง / IP / ผู้ใช้..." />
+            </div>
+
+            <div class="toolbar-group">
+              <button class="btn btn-amber" onclick="cmdLock(true)">🔒 ล็อกจอ</button>
+              <button class="btn btn-slate" onclick="cmdLock(false)">🔓 ปลดล็อก</button>
+              <button class="btn btn-cyan" id="btnBroadcast" onclick="toggleBroadcast()">📺 แชร์หน้าจอครู</button>
+              <button class="btn btn-red" onclick="cmdInternet(true)">🚫 ตัดเน็ต</button>
+              <button class="btn btn-emerald" onclick="cmdInternet(false)">🌐 เปิดเน็ต</button>
+              <button class="btn btn-indigo" onclick="openSiteBlockModal()">🛡️ บล็อกเว็บ</button>
+              <button class="btn btn-sky" onclick="openMessageModal()">📢 ประกาศ</button>
+              <button class="btn btn-slate" onclick="openUrlModal()">🔗 เปิดเว็บ</button>
+              <button class="btn btn-slate" onclick="openAppModal()">🚀 เปิดโปรแกรม</button>
+              <button class="btn btn-slate" onclick="cmdWolAll()">⚡ Wake-on-LAN</button>
+              <button class="btn btn-red-outline" onclick="openPowerModal()">⏻ ปิด/รีสตาร์ท</button>
+            </div>
+          </div>
+
+          <!-- View Switcher & Quick Filter Pills -->
+          <div class="view-filter-bar">
+            <div class="view-switch">
+              <button id="btnViewGrid" class="btn btn-sky btn-xs active" onclick="switchView('grid')">🖥️ มุมมองการ์ด (Grid)</button>
+              <button id="btnViewSeat" class="btn btn-slate btn-xs" onclick="switchView('seatmap')">🪑 แผนผังที่นั่งห้องคอม (Seat Map)</button>
+              <button id="btnConfigSeat" class="btn btn-slate btn-xs hidden" onclick="openSeatConfigModal()">⚙️ ปรับขนาดแถว/คอลัมน์</button>
+            </div>
+
+            <div class="filter-pills" id="filterPillsBar">
+              <button class="filter-pill active" data-filter="all" onclick="setQuickFilter('all')">ทั้งหมด (<span id="countFilterAll">0</span>)</button>
+              <button class="filter-pill" data-filter="online" onclick="setQuickFilter('online')">🟢 ออนไลน์ (<span id="countFilterOnline">0</span>)</button>
+              <button class="filter-pill" data-filter="ai" onclick="setQuickFilter('ai')">🚨 มีเตือน AI (<span id="countFilterAi">0</span>)</button>
+              <button class="filter-pill" data-filter="locked" onclick="setQuickFilter('locked')">🔒 ล็อกอยู่ (<span id="countFilterLocked">0</span>)</button>
+              <button class="filter-pill" data-filter="blocked" onclick="setQuickFilter('blocked')">🚫 ตัดเน็ตอยู่ (<span id="countFilterBlocked">0</span>)</button>
+            </div>
+          </div>
+
+          <!-- Card Grid View -->
+          <div id="studentGrid" class="student-grid">
+            <div class="empty-state">
+              <h3>ยังไม่มีเครื่องนักเรียนเชื่อมต่อ</h3>
+              <p>เปิด <code>run_student.bat</code> หรือ <code>StudentAgent.exe</code> บนเครื่องนักเรียนในวง LAN/Wi-Fi เดียวกัน ระบบจะค้นหาและแสดงหน้าจออัตโนมัติ</p>
+            </div>
+          </div>
+
+          <!-- Seat Map Classroom Layout View (Hidden by default) -->
+          <div id="seatMapContainer" class="seat-map-wrapper hidden">
+            <div class="seat-map-header">
+              <div class="seat-legend">
+                <span><span class="legend-dot dot-online"></span> มีนักเรียนนั่ง (ออนไลน์)</span>
+                <span><span class="legend-dot dot-danger"></span> AI ตรวจพบทำผิดกฎ</span>
+                <span><span class="legend-dot dot-offline"></span> ออฟไลน์ / โต๊ะว่าง</span>
+              </div>
+              <span class="muted" style="font-size:12px">คลิกที่โต๊ะเพื่อดูหน้าจอสด หรือลาก/กำหนดเครื่องลงในโต๊ะ</span>
+            </div>
+            <div id="seatMapGrid" class="seat-map-grid"></div>
+          </div>
+        </section>
+
+        <!-- TAB 2: AI GUARD & VIOLATION DETECTION -->
+        <section id="tab-ai" class="tab-panel">
+          <div class="split-ai">
+            <div class="panel glass-card">
+              <div class="panel-header">
+                <div>
+                  <h2>🤖 ตั้งค่าระบบ AI ตรวจจับคนทำผิด (ฟรี 100%)</h2>
+                  <p class="muted">วิเคราะห์อัตโนมัติทั้งชื่อโปรแกรม, ชื่อหน้าต่าง, ปริมาณการใช้อินเทอร์เน็ต และการเคลื่อนไหวหน้าจอ</p>
+                </div>
+                <label class="toggle-pill">
+                  <input type="checkbox" id="aiEnabledChk" checked />
+                  <span>เปิดใช้งาน AI Guard</span>
+                </label>
+              </div>
+
+              <div class="form-stack">
+                <!-- Modes -->
+                <div class="mode-cards" id="aiModeCards">
+                  <label class="mode-card">
+                    <input type="radio" name="aiMode" value="normal" checked />
+                    <div>
+                      <strong>🟢 โหมดเรียนปกติ</strong>
+                      <p>เตือนเมื่อเล่นเกม ดู TikTok/YouTube พนัน VPN หรือเน็ตพุ่งสูง</p>
+                    </div>
+                  </label>
+                  <label class="mode-card">
+                    <input type="radio" name="aiMode" value="exam" />
+                    <div>
+                      <strong>📝 โหมดสอบ (เข้มงวดสูงสุด)</strong>
+                      <p>จับการใช้ ChatGPT/Gemini/AI, แชท, สลับหน้าต่างถี่, บังคับ Whitelist เว็บสอบ</p>
+                    </div>
+                  </label>
+                  <label class="mode-card">
+                    <input type="radio" name="aiMode" value="focus" />
+                    <div>
+                      <strong>💻 โหมดทำงาน / เขียนโค้ด</strong>
+                      <p>ยืดหยุ่นสำหรับเว็บค้นหาและ IDE เตือนเฉพาะเกมและบันเทิง</p>
+                    </div>
+                  </label>
+                </div>
+
+                <!-- Sensitivity and Whitelist -->
+                <div class="grid-2-sm">
+                  <label>
+                    <span>ความไวในการตรวจจับ</span>
+                    <select id="aiSensitivity" class="input-sm">
+                      <option value="low">ต่ำ (เตือนเฉพาะหลักฐานชัดเจน 75%+)</option>
+                      <option value="medium" selected>ปานกลาง — แนะนำ (60%+)</option>
+                      <option value="high">สูง (เตือนเร็วแม้พฤติกรรมน่าสงสัย 45%+)</option>
+                    </select>
+                  </label>
+                  <label>
+                    <span>คำต้องห้ามเพิ่มเติม (คั่นด้วยจุลภาค)</span>
+                    <input type="text" id="aiCustomKeywords" placeholder="เช่น roblox, freefire, สล็อต, line" />
+                  </label>
+                </div>
+
+                <label>
+                  <span>เว็บที่อนุญาตสำหรับโหมดสอบ (Whitelist - เว้นว่างหากไม่อนุญาตเฉพาะเว็บ)</span>
+                  <input type="text" id="aiWhitelistDomains" placeholder="เช่น classroom.google.com, forms.google.com, exam.school.ac.th" />
+                </label>
+
+                <!-- 1-Click Preset Templates -->
+                <div class="preset-section">
+                  <span class="muted" style="font-size:12px;font-weight:600">⚡ เทมเพลตตั้งค่า 1-คลิก:</span>
+                  <div class="preset-chips">
+                    <button type="button" class="preset-chip" onclick="applyPreset('games')">🎮 บล็อกเกมยอดฮิต</button>
+                    <button type="button" class="preset-chip" onclick="applyPreset('social')">💬 บล็อกโซเชียล &amp; วิดีโอ</button>
+                    <button type="button" class="preset-chip" onclick="applyPreset('ai_exam')">🤖 บล็อก AI ช่วยสอบ</button>
+                    <button type="button" class="preset-chip" onclick="applyPreset('gambling')">🔞 บล็อกเว็บพนัน &amp; 18+</button>
+                    <button type="button" class="preset-chip" onclick="applyPreset('classroom_whitelist')">🏫 อนุญาตเฉพาะ Google Classroom (Whitelist)</button>
+                  </div>
+                </div>
+
+                <!-- Auto Actions -->
+                <div class="auto-actions-row">
+                  <label class="checkbox-inline"><input type="checkbox" id="aiAutoEvidence" checked /> <span>📸 บันทึกภาพหลักฐานอัตโนมัติ</span></label>
+                  <label class="checkbox-inline"><input type="checkbox" id="aiAutoWarn" /> <span>📢 ส่งคำเตือนขึ้นจอนักเรียนอัตโนมัติ</span></label>
+                  <label class="checkbox-inline"><input type="checkbox" id="aiAutoLock" /> <span>🔒 ล็อกหน้าจออัตโนมัติ (เมื่อเสี่ยง ≥ 80%)</span></label>
+                  <label class="checkbox-inline"><input type="checkbox" id="aiAutoBlockNet" /> <span>🚫 ตัดเน็ตอัตโนมัติ (เมื่อเสี่ยง ≥ 80%)</span></label>
+                </div>
+
+                <!-- Vision AI Connection -->
+                <div class="vision-box">
+                  <div class="vision-head">
+                    <strong>✨ เชื่อมต่อ Vision AI ภายนอกเพิ่มเติม (ไม่บังคับ — ฟรี)</strong>
+                    <span class="muted" style="font-size:12px">ใช้ร่วมกับปุ่ม "ให้ AI วิเคราะห์ภาพ"</span>
+                  </div>
+                  <div class="grid-3-sm">
+                    <label>
+                      <span>ผู้ให้บริการ Vision AI</span>
+                      <select id="aiVisionProvider" class="input-sm">
+                        <option value="none">ใช้ Free On-Device AI ในตัวเท่านั้น</option>
+                        <option value="ollama">Local Ollama (ฟรี บนเครื่องตัวเอง)</option>
+                        <option value="gemini">Google Gemini API (Free Tier)</option>
+                      </select>
+                    </label>
+                    <label id="ollamaConfigBox">
+                      <span>Ollama URL &amp; Model</span>
+                      <input type="text" id="aiOllamaModel" value="llava" placeholder="เช่น llava, llama3.2-vision" />
+                    </label>
+                    <label id="geminiConfigBox">
+                      <span>Gemini API Key (ถ้าเลือก Gemini)</span>
+                      <input type="password" id="aiGeminiKey" placeholder="ใส่ API Key (เก็บเฉพาะในเครื่อง)" />
+                    </label>
+                  </div>
+                </div>
+
+                <div class="row-actions">
+                  <button class="btn btn-cyan" onclick="saveAiConfig()">💾 บันทึกการตั้งค่า AI</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Incidents & Evidence Feed -->
+            <div class="panel glass-card">
+              <div class="panel-header">
+                <div>
+                  <h2>🚨 ประวัติการตรวจพบผู้ทำผิดกฎ &amp; หลักฐาน</h2>
+                  <p class="muted">คลิกที่ภาพหลักฐานเพื่อขยายดู หรือส่งออกรายงานสรุปสำหรับฝ่ายปกครอง</p>
+                </div>
+                <div class="row-actions">
+                  <a class="btn btn-sky btn-xs" href="/api/reports/incidents.html" target="_blank">📄 พิมพ์รายงาน (PDF)</a>
+                  <a class="btn btn-emerald btn-xs" href="/api/reports/incidents.csv" download>📥 ดาวน์โหลด CSV</a>
+                  <button class="btn btn-slate btn-xs" onclick="clearAiIncidents()">🧹 ล้างประวัติ</button>
+                </div>
+              </div>
+              <div id="aiIncidentFeed" class="incident-feed">
+                <div class="empty-state small">
+                  <p>ยังไม่พบพฤติกรรมผิดกฎในห้องเรียน</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 3: INTERNET & LAN/WIFI MONITOR -->
+        <section id="tab-internet" class="tab-panel">
+          <div class="panel glass-card">
+            <div class="panel-header">
+              <div>
+                <h2>📊 การใช้อินเทอร์เน็ตของทุกเครื่องในห้อง</h2>
+                <p class="muted">แสดงความเร็วรับ-ส่งข้อมูลแบบเรียลไทม์ ปริมาณใช้งานสะสม และหน้าต่างที่เปิดอยู่</p>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>เครื่อง</th>
+                    <th>IP / MAC</th>
+                    <th>เครือข่าย</th>
+                    <th>ดาวน์โหลด</th>
+                    <th>อัปโหลด</th>
+                    <th>ปริมาณสะสม (รับ/ส่ง)</th>
+                    <th>สถานะเน็ต / AI</th>
+                    <th>โปรแกรมที่เปิดอยู่</th>
+                    <th>ตรวจสอบ</th>
+                  </tr>
+                </thead>
+                <tbody id="labNetTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="split-2">
+            <div class="panel glass-card">
+              <div class="panel-header">
+                <div>
+                  <h2>💻 การใช้อินเทอร์เน็ตของเครื่องครู (เครื่องนี้)</h2>
+                  <p class="muted" id="hostNetSummary">กำลังโหลดข้อมูลเครือข่าย...</p>
+                </div>
+                <button class="btn btn-sky" onclick="refreshHostNetwork()">🔄 รีเฟรช</button>
+              </div>
+              <div class="table-wrap max-h-360">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>โปรแกรม (Process)</th>
+                      <th>เชื่อมต่ออยู่</th>
+                      <th>ทั้งหมด</th>
+                      <th>ปลายทางตัวอย่าง (IP / Domain)</th>
+                    </tr>
+                  </thead>
+                  <tbody id="hostProcTableBody"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="panel glass-card">
+              <div class="panel-header">
+                <div>
+                  <h2>📡 อุปกรณ์ทั้งหมดในวง LAN / Wi-Fi</h2>
+                  <p class="muted">ค้นหาอุปกรณ์ทั้งหมดที่เชื่อมต่อในวงแลนและไวไฟ (ทั้งที่มีและไม่มี Agent)</p>
+                </div>
+                <button class="btn btn-emerald" id="btnScanLan" onclick="scanLanDevices()">🔍 สแกนวง LAN / Wi-Fi</button>
+              </div>
+              <div class="table-wrap max-h-360">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>IP Address</th>
+                      <th>MAC Address</th>
+                      <th>ชื่ออุปกรณ์ / Hostname</th>
+                      <th>สถานะ Agent</th>
+                      <th>ความเร็ว</th>
+                      <th>คำสั่ง</th>
+                    </tr>
+                  </thead>
+                  <tbody id="lanScanTableBody">
+                    <tr><td colspan="6" class="muted center">กดปุ่ม "สแกนวง LAN / Wi-Fi" เพื่อค้นหาอุปกรณ์ทั้งหมดในเครือข่าย</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <div class="panel glass-card">
+            <div class="panel-header">
+              <div>
+                <h2>🔌 รายการ Connection ทั้งหมดบนเครื่องนี้ (TCP / UDP)</h2>
+                <p class="muted" id="hostConnStats">-</p>
+              </div>
+              <input type="text" id="filterHostConn" class="input-sm" placeholder="กรองตามชื่อโปรแกรม / IP / พอร์ต..." />
+            </div>
+            <div class="table-wrap max-h-360">
+              <table>
+                <thead>
+                  <tr>
+                    <th>โปรโตคอล</th>
+                    <th>โปรแกรม</th>
+                    <th>PID</th>
+                    <th>Local Address</th>
+                    <th>Remote IP / Host</th>
+                    <th>Port</th>
+                    <th>สถานะ</th>
+                  </tr>
+                </thead>
+                <tbody id="hostConnTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 4: FILE DISTRIBUTION & COLLECTION -->
+        <section id="tab-files" class="tab-panel">
+          <div class="split-2">
+            <div class="panel glass-card">
+              <div class="panel-header">
+                <div>
+                  <h2>📤 ส่งไฟล์งานแจกนักเรียน</h2>
+                  <p class="muted">อัปโหลดไฟล์จากเครื่องครูไปยังโฟลเดอร์ปลายทางบนเครื่องนักเรียนที่เลือก (หรือทุกเครื่อง)</p>
+                </div>
+              </div>
+              <form id="distributeForm" class="form-stack">
+                <label>
+                  <span>เลือกไฟล์ที่ต้องการส่ง</span>
+                  <input type="file" id="distFileInput" required />
+                </label>
+                <label>
+                  <span>โฟลเดอร์ปลายทางบน Desktop ของนักเรียน</span>
+                  <input type="text" id="distDestDir" value="LabFiles" placeholder="เช่น LabFiles หรือ C:\LabWork" />
+                </label>
+                <div class="row-actions">
+                  <button type="submit" class="btn btn-cyan">📤 ส่งไปยังเครื่องที่เลือก / ทั้งห้อง</button>
+                </div>
+              </form>
+            </div>
+
+            <div class="panel glass-card">
+              <div class="panel-header">
+                <div>
+                  <h2>📥 เก็บไฟล์งานจากเครื่องนักเรียน</h2>
+                  <p class="muted">ดึงไฟล์จากโฟลเดอร์งานบน Desktop นักเรียนกลับมายังเครื่องครูอัตโนมัติ</p>
+                </div>
+              </div>
+              <div class="form-stack">
+                <label>
+                  <span>โฟลเดอร์ต้นทางบน Desktop ของนักเรียน</span>
+                  <input type="text" id="collectSrcDir" value="Submit" placeholder="เช่น Submit หรือ LabFiles" />
+                </label>
+                <label>
+                  <span>รูปแบบไฟล์ (คั่นด้วยจุลภาค เช่น *, *.docx, *.py)</span>
+                  <input type="text" id="collectPattern" value="*" />
+                </label>
+                <div class="row-actions">
+                  <button class="btn btn-emerald" onclick="collectStudentFiles()">📥 เก็บงานทันที</button>
+                  <a class="btn btn-slate" href="/api/files/collected/zip">📦 ดาวน์โหลดทั้งหมด (.zip)</a>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="panel glass-card">
+            <div class="panel-header">
+              <div>
+                <h2>🗂️ ไฟล์ที่เก็บกลับมาจากนักเรียนแล้ว</h2>
+              </div>
+              <button class="btn btn-slate" onclick="loadCollectedFiles()">🔄 รีเฟรชรายการ</button>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>นักเรียน / เครื่อง</th>
+                    <th>ชื่อไฟล์</th>
+                    <th>ขนาด</th>
+                    <th>เวลาที่ส่ง</th>
+                    <th>ดาวน์โหลด</th>
+                  </tr>
+                </thead>
+                <tbody id="collectedTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Activity Toast Log -->
+  <div id="toastContainer" class="toast-container"></div>
+
+  <!-- STUDENT DETAIL & REMOTE CONTROL MODAL -->
+  <div id="detailModal" class="modal hidden">
+    <div class="modal-card modal-xl">
+      <div class="modal-header">
+        <div>
+          <h2 id="detailTitle">รายละเอียดเครื่อง</h2>
+          <p id="detailSubtitle" class="muted">-</p>
+        </div>
+        <div class="modal-actions">
+          <button class="btn btn-indigo btn-sm" onclick="inspectFocusedWithAi()">🤖 AI วิเคราะห์ภาพนี้</button>
+          <button class="btn btn-sky btn-sm" onclick="takeSnapshotForFocused()">📸 ถ่ายภาพหน้าจอ (Snapshot)</button>
+          <button class="btn btn-slate btn-sm" onclick="openProcessManagerForFocused()">⚙️ จัดการโปรแกรม (Processes)</button>
+          <label class="toggle-pill">
+            <input type="checkbox" id="remoteControlToggle" />
+            <span>🖱️ ควบคุมเมาส์/คีย์บอร์ด</span>
+          </label>
+          <button class="btn btn-slate btn-sm" onclick="closeDetailModal()">✕ ปิด</button>
+        </div>
+      </div>
+
+      <div class="modal-body detail-layout">
+        <div class="detail-screen-wrap">
+          <div class="detail-screen-box">
+            <img id="detailScreenImg" class="detail-screen" tabindex="0" alt="Student Screen" />
+            <div id="detailAiInspectResult" class="ai-inspect-banner hidden"></div>
+          </div>
+
+          <!-- Special Keyboard Shortcuts Bar -->
+          <div class="remote-key-bar">
+            <span class="muted" style="font-size:12px">ส่งคีย์ลัด:</span>
+            <button class="btn btn-slate btn-xs" onclick="sendSpecialKey('ctrl+alt+del')">Ctrl+Alt+Del</button>
+            <button class="btn btn-slate btn-xs" onclick="sendSpecialKey('alt+tab')">Alt+Tab</button>
+            <button class="btn btn-slate btn-xs" onclick="sendSpecialKey('win')">Win Key</button>
+            <button class="btn btn-slate btn-xs" onclick="sendSpecialKey('alt+f4')">Alt+F4</button>
+            <button class="btn btn-slate btn-xs" onclick="sendSpecialKey('ctrl+w')">Ctrl+W</button>
+            <button class="btn btn-slate btn-xs" onclick="sendSpecialKey('win+d')">Win+D (หน้าจอหลัก)</button>
+            <button class="btn btn-sky btn-xs" onclick="toggleFullscreenDetail()">⛶ ขยายเต็มจอ</button>
+          </div>
+
+          <div class="detail-quickbar">
+            <button class="btn btn-amber btn-sm" onclick="cmdLockTarget(true)">🔒 ล็อกจอ</button>
+            <button class="btn btn-slate btn-sm" onclick="cmdLockTarget(false)">🔓 ปลดล็อก</button>
+            <button class="btn btn-red btn-sm" onclick="cmdInternetTarget(true)">🚫 ตัดเน็ต</button>
+            <button class="btn btn-emerald btn-sm" onclick="cmdInternetTarget(false)">🌐 เปิดเน็ต</button>
+            <button class="btn btn-sky btn-sm" onclick="requestStudentNetDetail()">🔍 ดึงข้อมูลเน็ต</button>
+            <button class="btn btn-red-outline btn-sm" onclick="cmdPowerTarget('restart')">🔄 รีสตาร์ท</button>
+            <button class="btn btn-red-outline btn-sm" onclick="cmdPowerTarget('shutdown')">⏻ ปิดเครื่อง</button>
+          </div>
+        </div>
+
+        <div class="detail-net-wrap">
+          <h3>🌐 การเชื่อมต่ออินเทอร์เน็ตของเครื่องนี้</h3>
+          <div id="detailNetSummary" class="muted mb-8">กำลังโหลด...</div>
+          <div class="table-wrap max-h-420">
+            <table>
+              <thead>
+                <tr>
+                  <th>โปรโตคอล</th>
+                  <th>โปรแกรม</th>
+                  <th>ปลายทาง (IP / Domain)</th>
+                  <th>พอร์ต</th>
+                  <th>สถานะ</th>
+                </tr>
+              </thead>
+              <tbody id="detailNetBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- PROCESS MANAGER MODAL -->
+  <div id="processModal" class="modal hidden">
+    <div class="modal-card modal-lg">
+      <div class="modal-header">
+        <div>
+          <h2 id="processModalTitle">รายการโปรแกรมที่ทำงานอยู่ (Task Manager)</h2>
+          <p id="processModalSubtitle" class="muted">-</p>
+        </div>
+        <div class="modal-actions">
+          <button class="btn btn-sky btn-sm" onclick="refreshStudentProcesses()">🔄 รีเฟรช</button>
+          <button class="btn btn-slate btn-sm" onclick="closeProcessModal()">✕ ปิด</button>
+        </div>
+      </div>
+      <div class="modal-body">
+        <div class="form-stack mb-12">
+          <div class="row-actions">
+            <input type="text" id="filterProcInp" class="input-sm" style="flex:1" placeholder="🔍 ค้นหาโปรแกรม เช่น chrome, roblox, notepad..." oninput="renderProcessTable()" />
+            <input type="text" id="killNameInp" class="input-sm" style="width:220px" placeholder="ชื่อโปรแกรม เช่น roblox.exe" />
+            <button class="btn btn-red btn-sm" onclick="submitKillByName()">🚫 สั่งปิดโปรแกรม</button>
+          </div>
+        </div>
+        <div class="table-wrap max-h-420">
+          <table>
+            <thead>
+              <tr>
+                <th>PID</th>
+                <th>ชื่อโปรแกรม (Image Name)</th>
+                <th>เซสชัน</th>
+                <th>หน่วยความจำ (RAM)</th>
+                <th>การทำงาน</th>
+              </tr>
+            </thead>
+            <tbody id="studentProcTableBody">
+              <tr><td colspan="5" class="muted center">กำลังดึงรายการโปรแกรมจากเครื่องนักเรียน...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SEAT CONFIGURATION MODAL -->
+  <div id="seatConfigModal" class="modal hidden">
+    <div class="modal-card modal-sm">
+      <div class="modal-header">
+        <h2>⚙️ ตั้งค่าแผนผังที่นั่งห้องคอมพิวเตอร์</h2>
+        <button class="btn btn-slate" onclick="closeSeatConfigModal()">✕</button>
+      </div>
+      <div class="modal-body form-stack">
+        <label>
+          <span>จำนวนแถว (แนวนอน):</span>
+          <input type="number" id="inpSeatRows" min="1" max="10" value="4" />
+        </label>
+        <label>
+          <span>จำนวนโต๊ะต่อแถว (แนวตั้ง):</span>
+          <input type="number" id="inpSeatCols" min="1" max="12" value="8" />
+        </label>
+        <div class="row-actions">
+          <button class="btn btn-cyan" onclick="saveSeatmapDimensions()">💾 บันทึกขนาดผังห้อง</button>
+          <button class="btn btn-slate" onclick="closeSeatConfigModal()">ยกเลิก</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ASSIGN SEAT MODAL -->
+  <div id="assignSeatModal" class="modal hidden">
+    <div class="modal-card modal-sm">
+      <div class="modal-header">
+        <h2 id="assignSeatTitle">กำหนดเครื่องประจำโต๊ะ</h2>
+        <button class="btn btn-slate" onclick="closeAssignSeatModal()">✕</button>
+      </div>
+      <div class="modal-body form-stack">
+        <p class="muted">เลือกเครื่องคอมพิวเตอร์เพื่อผูกกับตำแหน่งโต๊ะนี้</p>
+        <label>
+          <span>เลือกเครื่องนักเรียน:</span>
+          <select id="selectSeatStudent" class="input-sm"></select>
+        </label>
+        <div class="row-actions">
+          <button class="btn btn-cyan" onclick="confirmAssignSeat()">บันทึกตำแหน่งโต๊ะ</button>
+          <button class="btn btn-red-outline" onclick="unassignSeat()">นำออกจากโต๊ะนี้</button>
+          <button class="btn btn-slate" onclick="closeAssignSeatModal()">ยกเลิก</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- GENERIC INPUT MODAL -->
+  <div id="actionModal" class="modal hidden">
+    <div class="modal-card modal-sm">
+      <div class="modal-header">
+        <h2 id="actionModalTitle">คำสั่ง</h2>
+        <button class="btn btn-slate" onclick="closeActionModal()">✕</button>
+      </div>
+      <div id="actionModalBody" class="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- EVIDENCE ZOOM MODAL -->
+  <div id="evidenceModal" class="modal hidden" onclick="this.classList.add('hidden')">
+    <div class="modal-card modal-lg" onclick="event.stopPropagation()">
+      <div class="modal-header">
+        <h2 id="evidenceTitle">ภาพหลักฐาน</h2>
+        <div class="row-actions">
+          <a id="btnDownloadEvidence" class="btn btn-sky btn-xs" href="#" download>⬇️ ดาวน์โหลดภาพ</a>
+          <button class="btn btn-slate btn-xs" onclick="document.getElementById('evidenceModal').classList.add('hidden')">✕ ปิด</button>
+        </div>
+      </div>
+      <div class="modal-body center">
+        <img id="evidenceZoomImg" style="max-width:100%;max-height:76vh;border-radius:10px" alt="evidence" />
+      </div>
+    </div>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
